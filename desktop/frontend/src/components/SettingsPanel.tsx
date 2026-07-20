@@ -13,12 +13,15 @@ import { Tooltip } from "./Tooltip";
 import { AnchoredPopover } from "./AnchoredPopover";
 import { MCPServersSettingsPage, SkillsSettingsPage } from "./CapabilitiesPanel";
 import { MemorySettingsPage } from "./MemoryPanel";
+import { CallLogsSettingsPage, ModelRouterSettingsPage } from "./ModelRouterPanel";
 import { ModalCloseButton } from "./ModalCloseButton";
 
 const BOT_SETTINGS_ENABLED = true;
 const SETTINGS_TABS: SettingsTab[] = [
   "general",
   "models",
+  "modelRouter",
+  "callLogs",
   ...(BOT_SETTINGS_ENABLED ? (["bots"] as SettingsTab[]) : []),
   "mcp",
   "skills",
@@ -120,6 +123,8 @@ export function SettingsPanel({ onClose, onChanged, initialTab }: { onClose: () 
                 {tab === "mcp" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><MCPServersSettingsPage /></SettingsPageShell>}
                 {tab === "skills" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><SkillsSettingsPage /></SettingsPageShell>}
                 {tab === "memory" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><MemorySettingsPage /></SettingsPageShell>}
+                {tab === "modelRouter" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><ModelRouterSettingsPage /></SettingsPageShell>}
+                {tab === "callLogs" && <SettingsPageShell key={tab} s={s} tab={tab} busy={false} apply={apply}><CallLogsSettingsPage /></SettingsPageShell>}
                 {tab === "permissions" && s && <SettingsPageShell key={tab} s={s} tab={tab} busy={busy} apply={apply}><PermissionsSection s={s} busy={busy} apply={apply} /></SettingsPageShell>}
                 {tab === "sandbox" && s && <SettingsPageShell key={tab} s={s} tab={tab} busy={busy} apply={apply}><SandboxSection s={s} busy={busy} apply={apply} /></SettingsPageShell>}
                 {tab === "network" && s && <SettingsPageShell key={tab} s={s} tab={tab} busy={busy} apply={apply}><NetworkSection s={s} busy={busy} apply={apply} /></SettingsPageShell>}
@@ -166,6 +171,8 @@ function SettingsPageShell({ s: _s, tab, children }: { s: SettingsView | null; t
 function settingsPageKind(tab: SettingsTab): "form" | "manager" {
   switch (tab) {
     case "models":
+    case "modelRouter":
+    case "callLogs":
     case "mcp":
     case "skills":
     case "memory":
@@ -245,6 +252,8 @@ function settingsTabPageTitle(id: SettingsTab, t: ReturnType<typeof useT>): stri
     case "mcp": return t("settings.tab.mcp");
     case "skills": return t("settings.tab.skills");
     case "memory": return t("settings.tab.memory");
+    case "modelRouter": return t("settings.tab.modelRouter");
+    case "callLogs": return t("settings.tab.callLogs");
     default: return settingsTabLabel(id, t);
   }
 }
@@ -280,6 +289,10 @@ function settingsTabLabel(id: SettingsTab, t: ReturnType<typeof useT>): string {
       return t("settings.tab.skills");
     case "memory":
       return t("settings.tab.memory");
+    case "modelRouter":
+      return t("settings.tab.modelRouter");
+    case "callLogs":
+      return t("settings.tab.callLogs");
     case "network":
       return t("settings.tab.network");
     case "permissions":
@@ -288,6 +301,8 @@ function settingsTabLabel(id: SettingsTab, t: ReturnType<typeof useT>): string {
       return t("settings.tab.sandbox");
     case "appearance":
       return t("settings.tab.appearance");
+    default:
+      return id;
   }
 }
 
@@ -307,6 +322,10 @@ function settingsTabMeta(id: SettingsTab, s: SettingsView, t: ReturnType<typeof 
       return t("caps.skillsTab");
     case "memory":
       return t("settings.tabSub.memory");
+    case "modelRouter":
+      return t("settings.tabSub.modelRouter");
+    case "callLogs":
+      return t("settings.tabSub.callLogs");
     case "network":
       return proxyModeLabel(normalizeProxyMode(s.network.proxyMode), t);
     case "permissions":
@@ -315,6 +334,8 @@ function settingsTabMeta(id: SettingsTab, s: SettingsView, t: ReturnType<typeof 
       return sandboxModeLabel(s.sandbox.bash, t);
     case "appearance":
       return t("settings.appearanceMeta");
+    default:
+      return "";
   }
 }
 

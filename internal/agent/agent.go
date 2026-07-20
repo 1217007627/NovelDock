@@ -217,6 +217,13 @@ type Agent struct {
 	projectChecks []instruction.VerifyCheck
 	pauseWait     func(context.Context) error
 
+	// routeFailover is the backup/floor chain for V0 automatic model routing.
+	// Only consulted on the first stream of a turn, and only when no content
+	// has been emitted yet.
+	routeFailover []FailoverSlot
+	onRouteSwitch func(from, to string)
+	routePrimary  string
+
 	// memQueue, when non-nil, lets the remember/forget tools fold a turn-tail note
 	// about a just-made memory change into the next turn, so it applies this
 	// session without touching the cache-stable prefix. Set via SetMemoryQueue.
@@ -424,6 +431,45 @@ type Options struct {
 	PauseWait     func(context.Context) error
 }
 
+// FailoverSlot is an alternate provider tried when the primary fails before any
+// tokens are streamed (V0 model router).
+type FailoverSlot struct {
+	Prov    provider.Provider
+	Ref     string
+	Pricing *provider.Pricing
+}
+
+// SetRouteFailover installs the backup/floor chain for the next Run. primaryRef
+// is used in switch notices; slots are tried in order after the current provider
+// fails before emitting tokens. Cleared at the start of each successful setup by
+// the caller when routing is disabled.
+func (a *Agent) SetRouteFailover(primaryRef string, slots []FailoverSlot, onSwitch func(from, to string)) {
+	a.routePrimary = primaryRef
+	a.routeFailover = slots
+	a.onRouteSwitch = onSwitch
+}
+
+// ClearRouteFailover removes any pending failover chain.
+func (a *Agent) ClearRouteFailover() {
+	a.routePrimary = ""
+	a.routeFailover = nil
+	a.onRouteSwitch = nil
+}
+
+// SetProvider swaps the live provider (used by the model router before a turn).
+func (a *Agent) SetProvider(prov provider.Provider, pricing *provider.Pricing) {
+	if prov != nil {
+		a.prov = prov
+	}
+	if pricing != nil {
+		a.pricing = pricing
+	}
+}
+
+// Provider returns the current provider (for diagnostics).
+func (a *Agent) Provider() provider.Provider { return a.prov }
+
+
 // New constructs an Agent. MaxSteps <= 0 means no cap — the run loop continues
 // until the model gives a final answer, the context is cancelled, or the
 // provider errors (compaction keeps the context bounded). A nil sink is replaced
@@ -526,6 +572,31 @@ func (a *Agent) Run(ctx context.Context, input string) error {
 		}
 
 		text, reasoning, signature, calls, usage, interrupted, partialToolStarted, err := a.stream(ctx, step+1)
+		// V0 model router: if the first stream fails before any tokens, try backup/floor.
+		if err != nil && step == 0 && !interrupted && text == "" && reasoning == "" && !partialToolStarted && len(a.routeFailover) > 0 {
+			from := a.routePrimary
+			if from == "" {
+				from = "primary"
+			}
+			for len(a.routeFailover) > 0 {
+				next := a.routeFailover[0]
+				a.routeFailover = a.routeFailover[1:]
+				if a.onRouteSwitch != nil {
+					a.onRouteSwitch(from, next.Ref)
+				}
+				a.sink.Emit(event.Event{Kind: event.Notice, Level: event.LevelInfo, Text: "当前模型繁忙，正在切换备用模型: " + next.Ref})
+				a.prov = next.Prov
+				if next.Pricing != nil {
+					a.pricing = next.Pricing
+				}
+				from = next.Ref
+				a.routePrimary = next.Ref
+				text, reasoning, signature, calls, usage, interrupted, partialToolStarted, err = a.stream(ctx, step+1)
+				if err == nil || interrupted || text != "" || reasoning != "" || partialToolStarted {
+					break
+				}
+			}
+		}
 		if err != nil {
 			if interrupted && streamRecoveries < maxStreamRecoveries {
 				streamRecoveries++

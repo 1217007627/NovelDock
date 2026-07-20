@@ -261,6 +261,28 @@ func RenderTOMLForScope(c *Config, scope RenderScope) string {
 		}
 	}
 
+	b.WriteString("[model_router]\n")
+	fmt.Fprintf(&b, "enabled = %v   # automatic difficulty-based model routing\n", c.ModelRouter.Enabled)
+	fmt.Fprintf(&b, "failover_enabled = %v   # try backup/floor when primary fails before tokens\n", c.ModelRouter.FailoverOn())
+	fmt.Fprintf(&b, "daily_health_check = %v   # daily probe of routed models\n", c.ModelRouter.DailyHealthCheck)
+	if len(c.ModelRouter.FreeEndpoints) > 0 {
+		fmt.Fprintf(&b, "free_endpoints = %s   # public/free OpenAI-compatible base URLs\n", renderStringArray(c.ModelRouter.FreeEndpoints))
+	} else {
+		b.WriteString("# free_endpoints = [\"https://opencode.ai/zen/v1\"]   # Zen free SKUs (*-free); not /zen/go/v1\n")
+	}
+	b.WriteString("\n[model_router.tiers.light]\n")
+	fmt.Fprintf(&b, "primary = %q\n", c.ModelRouter.Tiers.Light.Primary)
+	fmt.Fprintf(&b, "backup  = %q\n", c.ModelRouter.Tiers.Light.Backup)
+	fmt.Fprintf(&b, "floor   = %q\n", c.ModelRouter.Tiers.Light.Floor)
+	b.WriteString("\n[model_router.tiers.medium]\n")
+	fmt.Fprintf(&b, "primary = %q\n", c.ModelRouter.Tiers.Medium.Primary)
+	fmt.Fprintf(&b, "backup  = %q\n", c.ModelRouter.Tiers.Medium.Backup)
+	fmt.Fprintf(&b, "floor   = %q\n", c.ModelRouter.Tiers.Medium.Floor)
+	b.WriteString("\n[model_router.tiers.heavy]\n")
+	fmt.Fprintf(&b, "primary = %q\n", c.ModelRouter.Tiers.Heavy.Primary)
+	fmt.Fprintf(&b, "backup  = %q\n", c.ModelRouter.Tiers.Heavy.Backup)
+	fmt.Fprintf(&b, "floor   = %q\n\n", c.ModelRouter.Tiers.Heavy.Floor)
+
 	b.WriteString("[tools]\n")
 	if len(c.Tools.Enabled) == 0 {
 		b.WriteString("enabled = []   # empty = all built-in tools\n")

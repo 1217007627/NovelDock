@@ -44,10 +44,20 @@ func TestBuildModelFetchURLs(t *testing.T) {
 			},
 		},
 		{
-			name:     "override wins",
+			name: "override wins",
 			base:     "https://api.deepseek.com",
 			override: "https://api.deepseek.com/custom/models",
 			want:     []string{"https://api.deepseek.com/custom/models"},
+		},
+		{
+			name: "pasted models list URL strips to versioned base",
+			base: "https://opencode.ai/zen/v1/models",
+			want: []string{"https://opencode.ai/zen/v1/models"},
+		},
+		{
+			name: "pasted chat completions URL strips to base",
+			base: "https://opencode.ai/zen/v1/chat/completions",
+			want: []string{"https://opencode.ai/zen/v1/models"},
 		},
 	}
 	for _, tt := range tests {

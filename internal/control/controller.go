@@ -40,6 +40,7 @@ import (
 	"deepseek-orca/internal/i18n"
 	"deepseek-orca/internal/jobs"
 	"deepseek-orca/internal/memory"
+	"deepseek-orca/internal/modelrouter"
 	"deepseek-orca/internal/nilutil"
 	"deepseek-orca/internal/permission"
 	"deepseek-orca/internal/plugin"
@@ -172,6 +173,12 @@ type Controller struct {
 	pendingMemory []string
 
 	displayRecorder func(content, display string)
+
+	// Model router (V0 automatic routing).
+	router       *modelrouter.Router
+	routeConfig  *config.Config
+	pendingMeta  TaskMeta
+	pendingRoute *pendingRoute
 }
 
 type approvalReply struct {
@@ -314,6 +321,10 @@ type Options struct {
 	// persist to disk (e.g. "Bash(go test:*)"). The callback is wired into the
 	// permission Gate on EnableInteractiveApproval.
 	OnRemember func(rule string) RememberResult
+	// Router is the optional V0 automatic model router shared across the process.
+	Router *modelrouter.Router
+	// RouteConfig is the live config used to resolve routed model refs.
+	RouteConfig *config.Config
 }
 
 // New builds a Controller. A nil Sink is replaced with event.Discard.
@@ -366,6 +377,8 @@ func New(opts Options) *Controller {
 		approvals:        map[string]pendingApproval{},
 		asks:             map[string]pendingAsk{},
 		granted:          map[string]bool{},
+		router:           opts.Router,
+		routeConfig:      opts.RouteConfig,
 	}
 	// Checkpoints: bind a store to the session and route writer pre-edits into it.
 	c.rebindCheckpoints(opts.SessionPath)
@@ -603,7 +616,11 @@ func (c *Controller) runTurnWithRawDisplay(ctx context.Context, input, raw, disp
 		}
 		defer func() { c.hooks.Stop(ctx, lastAssistantText(c.History()), turn) }()
 	}
-	if err := c.runner.Run(ctx, input); err != nil {
+	meta := c.takePendingMeta()
+	_ = c.prepareModelRoute(ctx, input, meta)
+	err := c.runner.Run(ctx, input)
+	c.finishModelRoute(err)
+	if err != nil {
 		return err
 	}
 	c.mu.Lock()

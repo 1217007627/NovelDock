@@ -111,8 +111,16 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
 export function useI18n(): I18nValue {
   const ctx = useContext(I18nContext);
-  if (!ctx) throw new Error("useI18n must be used within a LocaleProvider");
-  return ctx;
+  if (ctx) return ctx;
+  // Vite HMR can reload this module and mint a new I18nContext while the tree
+  // still holds a LocaleProvider from the previous module instance. Falling
+  // back to the module-level mirror keeps the shell alive instead of crashing.
+  return {
+    locale: currentLocale,
+    pref: "",
+    setPref: () => {},
+    t: (key, vars) => translate(currentLocale, key, vars),
+  };
 }
 
 // useT is the common shorthand: just the translator.

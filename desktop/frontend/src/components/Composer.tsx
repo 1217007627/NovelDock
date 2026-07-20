@@ -4,9 +4,10 @@ import { ArrowUp, Brain, Check, ChevronDown, CircleHelp, Eye, FileImage, FileTex
 import { asArray } from "../lib/array";
 import { filterAtMatches } from "../lib/atMatches";
 import { DedupIndex, sha256 } from "../lib/attachDedup";
-import { app, onFilesDropped } from "../lib/bridge";
+import { app, onFilesDropped, onReady } from "../lib/bridge";
 import { SPINNER_WORDS, useI18n } from "../lib/i18n";
 import { clearLayoutSize, loadOptionalLayoutSize, saveLayoutSize } from "../lib/layoutPreferences";
+import { filterSlashMatches } from "../lib/slashMatches";
 import { useToast } from "../lib/toast";
 import { type CollaborationMode, type CommandInfo, type ComposerInsertRequest, type DirEntry, type EffortInfo, type HistoryMessage, type Mode, type PromptMode, type SessionMeta, type SessionReference, type SlashArgItem, type SlashArgsResult, type ToolApprovalMode } from "../lib/types";
 import {
@@ -491,9 +492,24 @@ export function Composer({
   }, [running, text]);
 
   // --- slash commands (whole-input "/token") ---
+  // Refresh on ready/cwd/running, and also on every agent:ready event: AddSkillPath /
+  // RefreshSkills rebuild the controller while meta.ready stays true, so the
+  // dependency array alone would leave this list stale (skills visible in Settings
+  // but missing from "/").
   const [commands, setCommands] = useState<CommandInfo[]>([]);
   useEffect(() => {
-    app.Commands().then((next) => setCommands(asArray(next))).catch(() => {});
+    let live = true;
+    const refresh = () => {
+      app.Commands().then((next) => {
+        if (live) setCommands(asArray(next));
+      }).catch(() => {});
+    };
+    refresh();
+    const offReady = onReady(refresh);
+    return () => {
+      live = false;
+      offReady();
+    };
   }, [ready, cwd, running]);
 
   const slashQuery = useMemo(() => {
@@ -501,7 +517,7 @@ export function Composer({
     return text.slice(1).toLowerCase();
   }, [text]);
   const slashMatches = useMemo(
-    () => (slashQuery === null ? [] : commands.filter((c) => c.name.toLowerCase().includes(slashQuery))),
+    () => (slashQuery === null ? [] : filterSlashMatches(commands, slashQuery)),
     [slashQuery, commands],
   );
 

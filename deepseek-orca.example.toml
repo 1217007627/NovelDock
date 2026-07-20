@@ -193,3 +193,25 @@ bash_timeout_seconds = 120   # foreground safety cap; set 0 for no tool-local ca
 # account_id = "default"
 # token_env = "WEIXIN_BOT_TOKEN"
 # api_base  = "https://ilinkai.weixin.qq.com"   # Tencent iLink Bot API base URL
+
+# --- V0 automatic model router ---
+# [model_router]
+# enabled = true
+# failover_enabled = true
+# daily_health_check = false
+# free_endpoints = ["https://opencode.ai/zen/v1"]   # Zen main (IDs like *-free); not /zen/go/v1 (subscription, no free suffix)
+#
+# [model_router.tiers.light]
+# primary = "free-opencode-ai/deepseek-v4-flash"
+# backup  = "free-opencode-ai/glm-5"
+# floor   = "deepseek-flash"
+#
+# [model_router.tiers.medium]
+# primary = "deepseek-flash"
+# backup  = "mimo-flash"
+# floor   = "deepseek-pro"
+#
+# [model_router.tiers.heavy]
+# primary = "deepseek-pro"
+# backup  = "mimo-pro"
+# floor   = "deepseek-pro"

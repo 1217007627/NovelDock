@@ -58,6 +58,35 @@ type Config struct {
 	Statusline    StatuslineConfig    `toml:"statusline"`
 	LSP           LSPConfig           `toml:"lsp"`
 	Bot           BotConfig           `toml:"bot"`
+	ModelRouter   ModelRouterConfig   `toml:"model_router"`
+}
+
+// ModelRouterConfig is the V0 automatic model-routing settings.
+type ModelRouterConfig struct {
+	Enabled          bool     `toml:"enabled"`
+	FailoverEnabled  *bool    `toml:"failover_enabled"` // nil = true
+	DailyHealthCheck bool     `toml:"daily_health_check"`
+	FreeEndpoints    []string `toml:"free_endpoints"` // OpenAI-compatible public/free base URLs
+	Tiers            struct {
+		Light  ModelRouterTier `toml:"light"`
+		Medium ModelRouterTier `toml:"medium"`
+		Heavy  ModelRouterTier `toml:"heavy"`
+	} `toml:"tiers"`
+}
+
+// ModelRouterTier holds primary/backup/floor model refs for one difficulty.
+type ModelRouterTier struct {
+	Primary string `toml:"primary"`
+	Backup  string `toml:"backup"`
+	Floor   string `toml:"floor"`
+}
+
+// FailoverOn reports whether failover is enabled (default true).
+func (m ModelRouterConfig) FailoverOn() bool {
+	if m.FailoverEnabled == nil {
+		return true
+	}
+	return *m.FailoverEnabled
 }
 
 // UIConfig controls CLI presentation-only settings. Desktop appearance is kept in
@@ -1092,6 +1121,10 @@ func Default() *Config {
 			{Name: "deepseek-pro", Kind: "openai", BaseURL: "https://api.deepseek.com", Model: "deepseek-v4-pro", APIKeyEnv: "DEEPSEEK_API_KEY", BalanceURL: "https://api.deepseek.com/user/balance", ContextWindow: 1_000_000, Price: &provider.Pricing{CacheHit: 0.025, Input: 3, Output: 6, Currency: "¥"}},
 			{Name: "mimo-pro", Kind: "openai", BaseURL: "https://token-plan-cn.xiaomimimo.com/v1", Model: "mimo-v2.5-pro", APIKeyEnv: "MIMO_API_KEY", ContextWindow: 1_000_000, Price: &provider.Pricing{CacheHit: 0.025, Input: 3, Output: 6, Currency: "¥"}, NoProxy: true},
 			{Name: "mimo-flash", Kind: "openai", BaseURL: "https://token-plan-cn.xiaomimimo.com/v1", Model: "mimo-v2.5", APIKeyEnv: "MIMO_API_KEY", ContextWindow: 1_000_000, Price: &provider.Pricing{CacheHit: 0.02, Input: 1, Output: 2, Currency: "¥"}, NoProxy: true},
+		},
+		ModelRouter: ModelRouterConfig{
+			Enabled:         false,
+			FailoverEnabled: boolPtr(true),
 		},
 	}
 }

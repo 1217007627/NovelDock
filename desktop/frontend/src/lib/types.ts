@@ -602,7 +602,7 @@ export interface MemoryView {
 }
 
 // SettingsTab is the top-level navigation item in the Settings Centre modal.
-export type SettingsTab = "general" | "models" | "providers" | "bots" | "mcp" | "skills" | "memory" | "permissions" | "sandbox" | "network" | "appearance";
+export type SettingsTab = "general" | "models" | "modelRouter" | "callLogs" | "providers" | "bots" | "mcp" | "skills" | "memory" | "permissions" | "sandbox" | "network" | "appearance";
 
 // Settings panel payloads (desktop/settings_app.go).
 export interface ProviderView {

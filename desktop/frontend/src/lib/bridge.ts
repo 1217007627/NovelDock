@@ -269,6 +269,16 @@ export interface AppBindings {
   ClearFinishedAutomations(): Promise<void>;
   GetToolLibrarySettings(): Promise<ToolLibrarySettings>;
   SetToolLibrarySettings(settings: ToolLibrarySettings): Promise<void>;
+  ModelRouterSettings(): Promise<any>;
+  SaveModelRouter(v: any): Promise<void>;
+  ResetModelRouterDefaults(): Promise<void>;
+  AutoFillModelRouterTiers(): Promise<any>;
+  RefreshFreeModels(): Promise<number>;
+  ProbeRouterModels(): Promise<any[]>;
+  ProbeRouterModel(ref: string): Promise<any>;
+  TestModelRouterClassify(in_: any): Promise<any>;
+  ListRouterTasks(limit: number, includeHealth: boolean): Promise<any[]>;
+  RouterCallStats(): Promise<any>;
   ListSideChat(tabID: string): Promise<SideChatMessage[]>;
   SendSideChat(tabID: string, input: string): Promise<void>;
   ClearSideChat(tabID: string): Promise<void>;
@@ -2433,6 +2443,65 @@ function makeMockApp(): AppBindings {
     },
     async SetToolLibrarySettings(settings: ToolLibrarySettings) {
       mockToolLibrarySettings = { ...settings };
+    },
+    async ModelRouterSettings() {
+      return {
+        enabled: false,
+        failoverEnabled: true,
+        dailyHealthCheck: false,
+        freeEndpoints: ["https://opencode.ai/zen/v1"],
+        light: { primary: "", backup: "", floor: "" },
+        medium: { primary: "", backup: "", floor: "" },
+        heavy: { primary: "", backup: "", floor: "" },
+        freeModels: [],
+        health: [],
+        modelOptions: ["deepseek-flash/deepseek-v4-flash", "deepseek-pro/deepseek-v4-pro"],
+      };
+    },
+    async SaveModelRouter(_v: any) {},
+    async ResetModelRouterDefaults() {},
+    async AutoFillModelRouterTiers() {
+      return {
+        enabled: false,
+        failoverEnabled: true,
+        dailyHealthCheck: false,
+        freeEndpoints: ["https://opencode.ai/zen/v1"],
+        light: { primary: "free-zen/deepseek-v4-flash-free", backup: "free-zen/mimo-v2.5-free", floor: "deepseek-flash/deepseek-v4-flash" },
+        medium: { primary: "deepseek-flash/deepseek-v4-flash", backup: "", floor: "deepseek-pro/deepseek-v4-pro" },
+        heavy: { primary: "deepseek-pro/deepseek-v4-pro", backup: "", floor: "deepseek-pro/deepseek-v4-pro" },
+        freeModels: [],
+        health: [],
+        modelOptions: ["deepseek-flash/deepseek-v4-flash", "deepseek-pro/deepseek-v4-pro", "free-zen/deepseek-v4-flash-free"],
+      };
+    },
+    async RefreshFreeModels() { return 0; },
+    async ProbeRouterModels() { return []; },
+    async ProbeRouterModel(ref: string) { return { ref, status: "ok", lastError: "" }; },
+    async TestModelRouterClassify(in_: any) {
+      return {
+        difficulty: "heavy",
+        reasons: ["entry:chat", "kw:demo"],
+        source: in_?.source || "chat",
+        fileCount: in_?.fileCount || 0,
+        toolsHint: !!in_?.toolsHint,
+        longContext: false,
+        longOutput: !!in_?.expectLongOutput,
+        baseTier: "light",
+        elevated: true,
+        primary: "",
+        backup: "",
+        floor: "",
+      };
+    },
+    async ListRouterTasks(_limit: number, _includeHealth: boolean) { return []; },
+    async RouterCallStats() {
+      return {
+        userTasks: 0, modelCalls: 0, visibleReplies: 0, billable: 0,
+        freeCalls: 0, lowCalls: 0, highCalls: 0, autoSwitchTasks: 0,
+        switchSuccess: 0, allFailed: 0, lightTasks: 0, mediumTasks: 0, heavyTasks: 0,
+        lightFreeDone: 0, mediumLowDone: 0, freeHitRate: 0, lowHitRate: 0,
+        avgModelCalls: 0, switchSuccessRate: 0,
+      };
     },
     async ListSideChat(tabID: string) {
       return (mockSideChats[tabID] ?? []).map((item) => ({ ...item }));

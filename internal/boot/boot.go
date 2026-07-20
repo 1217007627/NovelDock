@@ -31,6 +31,7 @@ import (
 	"deepseek-orca/internal/jobs"
 	"deepseek-orca/internal/lsp"
 	"deepseek-orca/internal/memory"
+	"deepseek-orca/internal/modelrouter"
 	"deepseek-orca/internal/netclient"
 	"deepseek-orca/internal/outputstyle"
 	"deepseek-orca/internal/permission"
@@ -762,6 +763,12 @@ func Build(ctx context.Context, opts Options) (*control.Controller, error) {
 		sessionDir = config.SessionDir()
 	}
 
+	routerCfg := modelrouter.FromConfig(cfg.ModelRouter)
+	pool := modelrouter.NewFreePool("")
+	store := modelrouter.NewStore("")
+	router := modelrouter.NewRouter(routerCfg, pool, store)
+	control.EnsureFreeProviders(cfg, router)
+
 	ctrlOpts := control.Options{
 		Runner:         runner,
 		Executor:       executor,
@@ -789,6 +796,8 @@ func Build(ctx context.Context, opts Options) (*control.Controller, error) {
 		PluginCtx:      ctx,
 		WorkspaceRoot:  root,
 		AutoPlan:       cfg.Agent.AutoPlan,
+		Router:         router,
+		RouteConfig:    cfg,
 		OnRemember: func(rule string) control.RememberResult {
 			return rememberPermissionRule(root, rule)
 		},
@@ -796,7 +805,16 @@ func Build(ctx context.Context, opts Options) (*control.Controller, error) {
 	if classifier != nil {
 		ctrlOpts.Classifier = classifier
 	}
-	return control.New(ctrlOpts), nil
+	ctrl := control.New(ctrlOpts)
+	// Startup health check for models participating in routing (non-blocking).
+	if routerCfg.Enabled && len(router.AllRoutedRefs()) > 0 {
+		go func() {
+			hctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			_ = router.ProbeRoutedModels(hctx, cfg)
+		}()
+	}
+	return ctrl, nil
 }
 
 func migrateLegacySessionSources(sink event.Sink) {
